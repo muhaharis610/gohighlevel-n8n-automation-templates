@@ -1,0 +1,142 @@
+{
+  "name": "Appointment Reminder via GoHighLevel (demo template)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "564b846c-4e09-4966-8286-89f3deb54b43",
+      "name": "Daily Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://services.leadconnectorhq.com/calendars/events?locationId=YOUR_GHL_LOCATION_ID&calendarId=YOUR_GHL_CALENDAR_ID",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GHL_API_KEY"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2864c717-2d9e-4d7e-92c6-ca4b1e6fff9b",
+      "name": "Fetch Upcoming Appointments (placeholder)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Shape appointment data into reminder messages.\n// Demo template: the HTTP node before this step is a placeholder for your\n// GoHighLevel calendar or contacts query. Fictional logic, no real data.\nconst items = $input.all();\nreturn items.map((item) => {\n  const a = item.json;\n  const name = a.firstName ?? 'there';\n  const time = a.appointmentTime ?? 'your appointment time';\n  return { json: {\n    contactId: a.contactId ?? 'YOUR_GHL_CONTACT_ID',\n    message: `Hi ${name}, a friendly reminder about your appointment at ${time}. Reply to this message if you need to reschedule.`,\n  } };\n});\n"
+      },
+      "id": "92dd7ebd-3bce-4333-9ac9-30c030c98458",
+      "name": "Build Reminder Messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/conversations/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GHL_API_KEY"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"type\": \"SMS\",\n  \"contactId\": \"{{ $json.contactId }}\",\n  \"message\": \"{{ $json.message }}\"\n}",
+        "options": {}
+      },
+      "id": "bc68d0e0-ce95-4108-bd81-55cf72c0b86b",
+      "name": "Send Reminder SMS via GoHighLevel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Upcoming Appointments (placeholder)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Upcoming Appointments (placeholder)": {
+      "main": [
+        [
+          {
+            "node": "Build Reminder Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Reminder Messages": {
+      "main": [
+        [
+          {
+            "node": "Send Reminder SMS via GoHighLevel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

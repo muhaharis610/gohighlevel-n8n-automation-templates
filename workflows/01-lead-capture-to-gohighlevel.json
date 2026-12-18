@@ -1,0 +1,123 @@
+{
+  "name": "Lead Capture to GoHighLevel (demo template)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-capture",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "80cf8fb5-e04a-4a21-b813-9666c0fd3e9d",
+      "name": "Lead Capture Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalise a lead capture payload from a website form or funnel.\n// Fictional demo logic. No real keys or personal data in this template.\nconst body = $input.first().json.body ?? $input.first().json;\nconst data = { ...body, ...(body.extracted_data ?? {}) };\nconst pick = (...keys) => {\n  for (const k of keys) {\n    if (data[k] !== undefined && String(data[k]).trim() !== '') return String(data[k]).trim();\n  }\n  return '';\n};\nconst phone = pick('phone', 'phone_number', 'from_number', 'caller_number')\n  .replace(/[^+\\d]/g, '');\nconst urgencyRaw = pick('urgency', 'priority').toLowerCase();\nconst urgency = ['high', 'urgent', 'emergency', 'today', 'asap'].includes(urgencyRaw)\n  ? 'high'\n  : ['medium', 'this week', 'soon'].includes(urgencyRaw) ? 'medium' : 'low';\n\nconst lead = {\n  caller_name: pick('caller_name', 'name', 'full_name'),\n  phone,\n  email: pick('email', 'email_address').toLowerCase(),\n  service_requested: pick('service_requested', 'service', 'reason'),\n  urgency,\n  preferred_time: pick('preferred_time', 'appointment_time'),\n  budget_range: pick('budget_range', 'budget'),\n  call_summary: pick('call_summary', 'summary', 'notes'),\n  call_id: pick('call_id', 'callId', 'id'),\n};\n\nlet score = 0;\nif (lead.caller_name) score += 10;\nif (lead.service_requested) score += 25;\nif (lead.preferred_time) score += 20;\nif (lead.urgency === 'high') score += 20;\nelse if (lead.urgency === 'medium') score += 10;\nif (lead.budget_range) score += 15;\nif (lead.email) score += 10;\nlead.lead_score = score;\nlead.lead_tier = score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';\n\nconst [firstName, ...rest] = lead.caller_name.split(' ');\nreturn [{ json: { ...lead, firstName: firstName ?? '', lastName: rest.join(' ') } }];\n"
+      },
+      "id": "989c6c8c-cda3-4e73-b1bb-df78cf7c2297",
+      "name": "Normalise Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/contacts/upsert",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GHL_API_KEY"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"locationId\": \"YOUR_GHL_LOCATION_ID\",\n  \"firstName\": \"{{ $json.firstName }}\",\n  \"lastName\": \"{{ $json.lastName }}\",\n  \"phone\": \"{{ $json.phone }}\",\n  \"email\": \"{{ $json.email }}\",\n  \"source\": \"Website lead capture\",\n  \"tags\": [\"website-lead\", \"lead-{{ $json.lead_tier }}\"]\n}",
+        "options": {}
+      },
+      "id": "24758994-4f07-4040-a9a9-6e075df3bd9d",
+      "name": "GoHighLevel Contact Upsert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true, \"message\": \"Lead captured\" } }}",
+        "options": {}
+      },
+      "id": "f5fbd427-ffd3-4ea7-bc95-bbf2a29b28f0",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Lead Capture Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalise Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise Lead": {
+      "main": [
+        [
+          {
+            "node": "GoHighLevel Contact Upsert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GoHighLevel Contact Upsert": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

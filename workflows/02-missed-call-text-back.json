@@ -1,0 +1,123 @@
+{
+  "name": "Missed Call Text-Back via GoHighLevel (demo template)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "missed-call",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "667eb60e-d290-45e4-ac6c-16a53b277e9e",
+      "name": "Missed Call Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build a missed-call text-back message.\n// Fictional demo logic. Replace placeholders before real use.\nconst body = $input.first().json.body ?? $input.first().json;\nconst phone = String(body.from_number ?? body.phone ?? '').replace(/[^+\\d]/g, '');\nconst businessName = 'YOUR_BUSINESS_NAME';\nreturn [{ json: {\n  phone,\n  message: `Sorry we missed your call at ${businessName}. Reply here and we will help you book. What do you need help with?`,\n} }];\n"
+      },
+      "id": "da291e49-a9d1-4d9c-986a-73f47e99c95f",
+      "name": "Build Text-Back Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/conversations/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GHL_API_KEY"
+            },
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"type\": \"SMS\",\n  \"contactId\": \"YOUR_GHL_CONTACT_ID\",\n  \"message\": \"{{ $json.message }}\"\n}",
+        "options": {}
+      },
+      "id": "4a30d7bc-7341-4fc0-8ca7-0fa11fca1633",
+      "name": "Send SMS via GoHighLevel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true, \"message\": \"Missed-call text-back queued\" } }}",
+        "options": {}
+      },
+      "id": "df4e595e-3de9-4cd4-9b7e-f3fc7c8db318",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Missed Call Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Text-Back Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Text-Back Message": {
+      "main": [
+        [
+          {
+            "node": "Send SMS via GoHighLevel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send SMS via GoHighLevel": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
